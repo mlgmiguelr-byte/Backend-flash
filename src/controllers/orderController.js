@@ -1,70 +1,82 @@
 import prisma from '../config/prisma.js';
+import { problem } from '../utils/problem.js';
 
-// 1. Criar um novo pedido
+const VALID_STATUSES = ['pendente', 'preparacao', 'concluido', 'entregue', 'cancelado'];
+
 export const createOrder = async (req, res) => {
   try {
-    const { customer, phone, address, items, total } = req.body;
-
-    if (!customer || !address || !items || !total) {
-      return res.status(400).json({ error: 'Campos obrigatórios ausentes.' });
+    const { customer, phone, address = '', items, total } = req.body;
+    const parsedTotal = Number(total);
+    if (!customer?.trim() || !items || !Number.isFinite(parsedTotal) || parsedTotal <= 0) {
+      return problem(res, 400, 'Dados inválidos', 'Informe cliente, itens e um total maior que zero.');
     }
-
-    const newOrder = await prisma.order.create({
+    const order = await prisma.order.create({
       data: {
-        customer,
-        phone,
-        address,
-        items: typeof items === 'object' ? JSON.stringify(items) : items,
-        total: parseFloat(total),
-        status: 'pendente'
-      }
+        customer: customer.trim(),
+        phone: phone?.trim() || null,
+        address: address?.trim() || null,
+        items: typeof items === 'string' ? items : JSON.stringify(items),
+        total: parsedTotal,
+      },
     });
-
-    return res.status(201).json(newOrder);
+    return res.status(201).json(order);
   } catch (error) {
     console.error('Erro ao criar pedido:', error);
-    return res.status(500).json({ error: 'Erro ao criar pedido.', details: error.message });
+    return problem(res, 500, 'Erro ao criar pedido', 'Não foi possível salvar o pedido.');
   }
 };
 
-// 2. Listar todos os pedidos
 export const getOrders = async (req, res) => {
   try {
+    const { status } = req.query;
     const orders = await prisma.order.findMany({
-      orderBy: { createdAt: 'desc' }
+      where: status ? { status: String(status) } : undefined,
+      orderBy: { createdAt: 'desc' },
     });
     return res.json(orders);
   } catch (error) {
     console.error('Erro ao buscar pedidos:', error);
-    return res.status(500).json({ error: 'Erro ao buscar pedidos.' });
+    return problem(res, 500, 'Erro ao buscar pedidos', 'Não foi possível consultar os pedidos.');
   }
 };
 
-// 3. Atualizar status do pedido
 export const updateOrderStatus = async (req, res) => {
   try {
     const { id } = req.params;
     const { status } = req.body;
-
-    const updatedOrder = await prisma.order.update({
-      where: { id },
-      data: { status }
-    });
-
-    return res.json(updatedOrder);
+    if (!VALID_STATUSES.includes(status)) {
+      return problem(res, 400, 'Status inválido', `Use um destes status: ${VALID_STATUSES.join(', ')}.`);
+    }
+    const exists = await prisma.order.findUnique({ where: { id } });
+    if (!exists) return problem(res, 404, 'Pedido não encontrado', 'O pedido informado não existe.');
+    const updated = await prisma.order.update({ where: { id }, data: { status } });
+    return res.json(updated);
   } catch (error) {
     console.error('Erro ao atualizar status:', error);
-    return res.status(500).json({ error: 'Erro ao atualizar status do pedido.' });
+    return problem(res, 500, 'Erro ao atualizar pedido', 'Não foi possível atualizar o status.');
   }
 };
 
-// 4. Apagar todos os pedidos
 export const deleteAllOrders = async (req, res) => {
   try {
     await prisma.order.deleteMany({});
-    return res.json({ message: 'Todos os pedidos foram apagados com sucesso.' });
+    return res.json({ message: 'Histórico de pedidos apagado.' });
   } catch (error) {
-    console.error('Erro ao deletar pedidos:', error);
-    return res.status(500).json({ error: 'Erro ao limpar histórico.' });
+    console.error('Erro ao apagar pedidos:', error);
+    return problem(res, 500, 'Erro ao apagar pedidos', 'Não foi possível limpar o histórico.');
+  }
+};
+
+
+export const deleteOrder = async (req, res) => {
+  const { id } = req.params;
+  try {
+    const order = await prisma.order.findUnique({ where: { id } });
+    if (!order) return problem(res, 404, 'Pedido não encontrado', 'O pedido informado não existe.');
+    await prisma.order.delete({ where: { id } });
+    return res.json({ message: 'Pedido excluído do histórico.', id });
+  } catch (error) {
+    console.error('Erro ao excluir pedido:', error);
+    return problem(res, 500, 'Erro ao excluir pedido', 'Não foi possível excluir o pedido.');
   }
 };
