@@ -7,6 +7,7 @@ import productRoutes from './routes/productRoutes.js';
 import customerRoutes from './routes/customerRoutes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
+import { auth, authRoutes, passwordHash } from './auth.js';
 dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -22,10 +23,18 @@ app.use(express.json({ limit: '1mb' }));
 
 app.get('/health', (req, res) => res.json({ status: 'ok', service: 'flash-lanches-api', timestamp: new Date().toISOString() }));
 app.get('/openapi.json', (req, res) => res.sendFile(fileURLToPath(new URL('../docs/openapi.json', import.meta.url))));
-app.use('/orders', orderRoutes);
-app.use('/products', productRoutes);
-app.use('/customers', customerRoutes);
+app.use('/auth', authRoutes);
+app.use('/orders', auth, orderRoutes);
+app.use('/products', auth, productRoutes);
+app.use('/customers', auth, customerRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
+if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
+  const { default: prisma } = await import('./config/prisma.js');
+  const email = process.env.ADMIN_EMAIL.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+  if (password.length < 12 || password.length > 128) throw new Error('ADMIN_PASSWORD deve ter 12 a 128 caracteres');
+  await prisma.user.upsert({where:{email},update:{},create:{email,name:'Administrador',role:'ADMIN',passwordHash:passwordHash(password)}});
+}
 app.listen(PORT, () => console.log(`Flash-Lanches API rodando na porta ${PORT}`));

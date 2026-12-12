@@ -1,9 +1,10 @@
+import { allow } from '../auth.js';
 import { Router } from 'express';
 import { createOrder, getOrders, updateOrderStatus, deleteAllOrders, deleteOrder } from '../controllers/orderController.js';
 const router = Router();
-router.get('/', getOrders);
-router.post('/', createOrder);
-router.patch('/:id', updateOrderStatus);
-router.delete('/:id', deleteOrder);
-router.delete('/', deleteAllOrders);
+router.get('/', allow('ADMIN','ATENDENTE','COZINHA'), getOrders);
+router.post('/', allow('ADMIN','ATENDENTE'), createOrder);
+router.patch('/:id', allow('ADMIN','COZINHA'), updateOrderStatus);
+router.delete('/:id', allow('ADMIN'), deleteOrder);
+router.delete('/', allow('ADMIN'), deleteAllOrders);
 export default router;

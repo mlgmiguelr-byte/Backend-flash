@@ -37,3 +37,20 @@ model Order {
   status    String   @default("pendente")
   createdAt DateTime @default(now())
 }
+
+model User {
+  id String @id @default(uuid())
+  name String
+  email String @unique
+  passwordHash String
+  role String
+  active Boolean @default(true)
+  sessions Session[]
+}
+model Session {
+  id String @id
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  @@index([expiresAt])
+}
