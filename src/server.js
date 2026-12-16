@@ -7,7 +7,7 @@ import productRoutes from './routes/productRoutes.js';
 import customerRoutes from './routes/customerRoutes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
-import { auth, authRoutes, passwordHash } from './auth.js';
+import { auth, authRoutes } from './auth.js';
 dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -30,11 +30,4 @@ app.use('/customers', auth, customerRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
-if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
-  const { default: prisma } = await import('./config/prisma.js');
-  const email = process.env.ADMIN_EMAIL.trim().toLowerCase();
-  const password = process.env.ADMIN_PASSWORD;
-  if (password.length < 12 || password.length > 128) throw new Error('ADMIN_PASSWORD deve ter 12 a 128 caracteres');
-  await prisma.user.upsert({where:{email},update:{},create:{email,name:'Administrador',role:'ADMIN',passwordHash:passwordHash(password)}});
-}
 app.listen(PORT, () => console.log(`Flash-Lanches API rodando na porta ${PORT}`));
